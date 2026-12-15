@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEAT LAB STUDIO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090a12;color:white;font-family:Arial,sans-serif}
+header{background:#111322;padding:16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #303047;gap:10px;flex-wrap:wrap}
+.logo{font-size:22px;font-weight:900;letter-spacing:2px}
+.logo span{color:#b6ff46}
+main{padding:14px;max-width:1200px;margin:auto}
+.panel{background:#141726;border:1px solid #30344c;border-radius:13px;padding:15px;margin-bottom:15px}
+h2{font-size:15px;color:#b6ff46;letter-spacing:1px;margin-top:0}
+button{background:#242a40;color:white;border:1px solid #414967;border-radius:7px;padding:10px;cursor:pointer}
+button:hover{border-color:#b6ff46}
+input,select{background:#0b0e19;color:white;border:1px solid #414967;padding:8px;border-radius:6px}
+.play{background:#b6ff46;color:#10130a;font-weight:bold;border:0}
+.stop{background:#492133;color:#ff9bb4}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.control{background:#0e1220;padding:10px;border-radius:9px;flex:1;min-width:100px}
+.control label{display:block;color:#a3aac3;font-size:12px;margin-bottom:7px}
+.control input{width:100%}
+.grid{display:grid;grid-template-columns:85px repeat(16,minmax(24px,1fr));gap:4px;min-width:650px}
+.gridwrap{overflow-x:auto}
+.grid button{padding:0;height:31px;background:#252b40;border:1px solid #343b55}
+.grid button.active{background:#b6ff46;border-color:#b6ff46}
+.track{display:contents}
+.trackname{display:flex;align-items:center;font-size:12px}
+.soundlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.sound{background:#101525;text-align:left}
+.sound small{display:block;color:#a4abc1;margin-top:4px}
+.timeline{overflow-x:auto;padding-bottom:8px}
+.timeline-inner{min-width:800px}
+.timeline-head,.lane{display:grid;grid-template-columns:100px repeat(8,1fr);gap:5px;margin-bottom:5px}
+.timeline-head div{text-align:center;color:#9da5bf;font-size:11px}
+.lane-title{display:flex;align-items:center;font-size:12px;color:#b6ff46}
+.slot{height:55px;background:#0d1120;border:1px dashed #454b65;border-radius:5px;padding:3px;min-width:0}
+.clip{height:100%;background:#6636a4;border-radius:4px;padding:5px;font-size:10px;overflow:hidden;cursor:grab;word-break:break-word}
+.clip.selected{outline:2px solid #b6ff46}
+.effects{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.effect{background:#0d1120;padding:10px;border-radius:8px}
+.effect label{font-size:12px;color:#aeb5cb}
+.effect input{width:100%;accent-color:#b6ff46}
+.muted{color:#9da5bd;font-size:12px}
+#status{color:#b6ff46;font-size:12px}
+footer{text-align:center;color:#6f7792;padding:20px;font-size:11px}
+@media(max-width:500px){.logo{font-size:18px}main{padding:8px}.panel{padding:11px}}
+</style>
+</head>
+<body>
+
+<header>
+ <div>
+  <div class="logo">🎧 BEAT <span>LAB</span></div>
+  <div class="muted">MUSIC PRODUCTION STUDIO</div>
+ </div>
+ <div class="controls">
+  <button class="play" onclick="playMusic()">▶ PLAY</button>
+  <button class="stop" onclick="stopMusic()">■ STOP</button>
+  <button onclick="exportWav()">⬇ EXPORTAR WAV</button>
+ </div>
+</header>
+
+<main>
+
+<section class="panel">
+<h2>🎛️ CONTROLES DO PROJETO</h2>
+<div class="controls">
+ <div class="control">
+  <label>BPM: <b id="bpmText">140</b></label>
+  <input id="bpm" type="range" min="60" max="220" value="140"
+  oninput="bpmText.innerText=this.value">
+ </div>
+ <div class="control">
+  <label>Volume geral</label>
+  <input id="volume" type="range" min="0" max="100" value="80">
+ </div>
+ <div class="control">
+  <label>Estilo</label>
+  <select id="style" onchange="changeStyle()">
+   <option value="funk">Funk</option>
+   <option value="phonk">Phonk</option>
+   <option value="viela">Funk Viela</option>
+   <option value="mandelao">Mandelão</option>
+  </select>
+ </div>
+</div>
+<p id="status">● Estúdio pronto para criar.</p>
+</section>
+
+<section class="panel">
+<h2>🥁 STEP SEQUENCER</h2>
+<p class="muted">Clique nos quadradinhos para ativar ou desativar cada batida.</p>
+<div class="gridwrap">
+ <div class="grid" id="sequencer"></div>
+</div>
+<div class="controls" style="margin-top:12px">
+ <button onclick="clearGrid()">🗑 Limpar batidas</button>
+ <button onclick="randomBeat()">🎲 Beat aleatório</button>
+ <button onclick="changeStyle()">⚡ Carregar estilo</button>
+</div>
+</section>
+
+<section class="panel">
+<h2>🎵 BIBLIOTECA DE SONS</h2>
+<p class="muted">Clique para ouvir. Segure e arraste um som até uma faixa da timeline.</p>
+<div class="soundlist" id="library"></div>
+</section>
+
+<section class="panel">
+<h2>🎚️ TIMELINE MULTIFAIXA</h2>
+<p class="muted">Arraste os sons da biblioteca para os espaços abaixo. Clique em um bloco para selecionar e apagar.</p>
+<div class="timeline">
+ <div class="timeline-inner" id="timeline"></div>
+</div>
+<div class="controls">
+ <button onclick="clearTimeline()">🗑 Limpar timeline</button>
+ <button onclick="addBar()">＋ Adicionar compasso</button>
+</div>
+</section>
+
+<section class="panel">
+<h2>🎚️ EFEITOS SONOROS</h2>
+<div class="effects">
+ <div class="effect">
+  <label>Reverb <span id="rv">20%</span></label>
+  <input type="range" id="reverb" min="0" max="100" value="20" oninput="rv.innerText=this.value+'%'">
+ </div>
+ <div class="effect">
+  <label>Delay <span id="dl">0%</span></label>
+  <input type="range" id="delay" min="0" max="100" value="0" oninput="dl.innerText=this.value+'%'">
+ </div>
+ <div class="effect">
+  <label>Distortion <span id="ds">10%</span></label>
+  <input type="range" id="distortion" min="0" max="100" value="10" oninput="ds.innerText=this.value+'%'">
+ </div>
+ <div class="effect">
+  <label>Bass Boost <span id="bs">50%</span></label>
+  <input type="range" id="bass" min="0" max="100" value="50" oninput="bs.innerText=this.value+'%'">
+ </div>
+ <div class="effect">
+  <label>Filtro <span id="fl">100%</span></label>
+  <input type="range" id="filter" min="0" max="100" value="100" oninput="fl.innerText=this.value+'%'">
+ </div>
+</div>
+</section>
+
+<section class="panel">
+<h2>💾 MEU PROJETO</h2>
+<div class="controls">
+ <button onclick="saveProject()">💾 Salvar projeto</button>
+ <button onclick="loadProject()">📂 Abrir projeto</button>
+ <button onclick="document.getElementById('projectFile').click()">📥 Importar projeto</button>
+ <input type="file" id="projectFile" accept=".json" hidden onchange="importProject(event)">
+</div>
+<p class="muted">Salve seu projeto para continuar editando depois. O áudio exportado é WAV.</p>
+</section>
+
+</main>
+<footer>BEAT LAB STUDIO • CRIE SEU PRÓPRIO SOM 🎧</footer>
+
+<script>
+const tracks=[
+ {name:"KICK",color:"#b6ff46",type:"kick"},
+ {name:"CLAP",color:"#ff548a",type:"clap"},
+ {name:"SNARE",color:"#ff9d4d",type:"snare"},
+ {name:"HI-HAT",color:"#48e5ff",type:"hat"},
+ {name:"808 BASS",color:"#b76bff",type:"bass"},
+ {name:"COWBELL",color:"#ffe45c",type:"cow"}
+];
+
+const sounds=[
+ {name:"Kick Funk",type:"kick",desc:"Tamborzão grave"},
+ {name:"Clap",type:"clap",desc:"Palma seca"},
+ {name:"Snare",type:"snare",desc:"Caixa"},
+ {name:"Hi-Hat",type:"hat",desc:"Chimbal"},
+ {name:"808 Bass",type:"bass",desc:"Grave pesado"},
+ {name:"Cowbell",type:"cow",desc:"Phonk"},
+ {name:"Sirene",type:"siren",desc:"Efeito de funk"},
+ {name:"Impact",type:"impact",desc:"Impacto"},
+ {name:"Laser",type:"laser",desc:"Efeito eletrônico"},
+ {name:"Vocal Chop",type:"vocal",desc:"Voz sintetizada"},
+ {name:"Riser",type:"riser",desc:"Subida"},
+ {name:"Crash",type:"crash",desc:"Prato"},
+ {name:"Tom",type:"tom",desc:"Percussão"},
+ {name:"Percussão",type:"perc",desc:"Batida extra"}
+];
+
+let pattern=Array.from({length:6},()=>Array(16).fill(false));
+let clips=[];
+let bars=8;
+let selectedClip=null;
+let audio=null;
+let master=null;
+let timer=null;
+let currentStep=0;
+let nextTime=0;
+let isPlaying=false;
+let effectNodes={};
+
+function createGrid(){
+ const el=document.getElementById("sequencer");
+ el.innerHTML="";
+ el.appendChild(document.createElement("div"));
+ for(let i=0;i<16;i++){
+  let n=document.createElement("div");
+  n.className="muted";
+  n.style.textAlign="center";
+  n.textContent=i+1;
+  el.appendChild(n);
+ }
+ tracks.forEach((track,r)=>{
+  let name=document.createElement("div");
+  name.className="trackname";
+  name.innerHTML=`<span style="color:${track.color}">●</span>${track.name}`;
+  el.appendChild(name);
+  for(let c=0;c<16;c++){
+   let b=document.createElement("button");
+   b.className=pattern[r][c]?"active":"";
+   b.style.gridColumn="auto";
+   b.onclick=()=>{
+    pattern[r][c]=!pattern[r][c];
+    b.classList.toggle("active",pattern[r][c]);
+   };
+   el.appendChild(b);
+  }
+ });
+}
+createGrid();
+
+function createLibrary(){
+ const lib=document.getElementById("library");
+ lib.innerHTML="";
+ sounds.forEach(s=>{
+  let b=document.createElement("button");
+  b.className="sound";
+  b.draggable=true;
+  b.innerHTML=`<b>＋ ${s.name}</b><small>${s.desc}</small>`;
+  b.onclick=()=>preview(s.type);
+  b.ondragstart=e=>e.dataTransfer.setData("sound",s.type);
+  lib.appendChild(b);
+ });
+}
+createLibrary();
+
+function createTimeline(){
+ const root=document.getElementById("timeline");
+ root.innerHTML="";
+ let head=document.createElement("div");
+ head.className="timeline-head";
+ head.innerHTML="<div>FAIXA</div>";
+ for(let i=0;i<bars;i++)head.innerHTML+=`<div>COMPASSO ${i+1}</div>`;
+ root.appendChild(head);
+ sounds.forEach(s=>{
+  let lane=document.createElement("div");
+  lane.className="lane";
+  lane.innerHTML=`<div class="lane-title">${s.name}</div>`;
+  for(let i=0;i<bars;i++){
+   let slot=document.createElement("div");
+   slot.className="slot";
+   slot.dataset.type=s.type;
+   slot.dataset.bar=i;
+   slot.ondragover=e=>e.preventDefault();
+   slot.ondrop=e=>{
+    e.preventDefault();
+    let type=e.dataTransfer.getData("sound");
+    if(type)addClip(type,i);
+   };
+   let found=clips.filter(c=>c.type===s.type&&c.bar===i);
+   found.forEach(c=>{
+    let clip=document.createElement("div");
+    clip.className="clip"+(selectedClip===c.id?" selected":"");
+    clip.textContent=s.name+" ×";
+    clip.draggable=true;
+    clip.onclick=()=>{selectedClip=c.id;createTimeline();};
+    clip.ondblclick=()=>{clips=clips.filter(x=>x.id!==c.id);selectedClip=null;createTimeline();};
+    clip.ondragstart=e=>e.dataTransfer.setData("move",c.id);
+    slot.ondragover=e=>e.preventDefault();
+    slot.ondrop=e=>{
+     e.preventDefault();
+     let moving=e.dataTransfer.getData("move");
+     let type=e.dataTransfer.getData("sound");
+     if(moving){
+      let item=clips.find(x=>x.id===Number(moving));
+      if(item)item.bar=i;
+     }else if(type)addClip(type,i);
+     createTimeline();
+    };
+    slot.appendChild(clip);
+   });
+   lane.appendChild(slot);
+  }
+  root.appendChild(lane);
+ });
+}
+createTimeline();
+
+function addClip(type,bar){
+ clips.push({id:Date.now()+Math.random(),type,bar});
+ createTimeline();
+}
+
+function clearTimeline(){clips=[];createTimeline()}
+function addBar(){bars++;createTimeline()}
+function clearGrid(){
+ pattern.forEach(row=>row.fill(false));
+ createGrid();
+}
+function randomBeat(){
+ pattern.forEach(row=>row.forEach((_,i)=>{}));
+ pattern[0]=Array.from({length:16},(_,i)=>i%4===0);
+ pattern[1]=Array.from({length:16},(_,i)=>i===4||i===12);
+ pattern[2]=Array.from({length:16},(_,i)=>i===4||i===12);
+ pattern[3]=Array.from({length:16},(_,i)=>i%2===0);
+ pattern[4]=Array.from({length:16},(_,i)=>i%4===0);
+ pattern[5]=Array.from({length:16},(_,i)=>i===2||i===6||i===10||i===14);
+ createGrid();
+}
+function changeStyle(){
+ let style=document.getElementById("style").value;
+ clearGrid();
+ if(style==="funk"||style==="viela"){
+  pattern[0]=Array.from({length:16},(_,i)=>[0,3,6,8,11,14].includes(i));
+  pattern[1]=Array.from({length:16},(_,i)=>[4,12].includes(i));
+  pattern[2]=Array.from({length:16},(_,i)=>[4,12].includes(i));
+  pattern[3]=Array.from({length:16},(_,i)=>i%2===0);
+  pattern[4]=Array.from({length:16},(_,i)=>[0,3,6,8,11,14].includes(i));
+  pattern[5]=Array.from({length:16},(_,i)=>[2,6,10,14].includes(i));
+ }else if(style==="phonk"){
+  pattern[0]=Array.from({length:16},(_,i)=>[0,4,8,12].includes(i));
+  pattern[1]=Array.from({length:16},(_,i)=>[4,12].includes(i));
+  pattern[2]=Array.from({length:16},(_,i)=>[2,6,10,14].includes(i));
+  pattern[3]=Array.from({length:16},(_,i)=>i%2===0);
+  pattern[4]=Array.from({length:16},(_,i)=>[0,4,8,12].includes(i));
+  pattern[5]=Array.from({length:16},(_,i)=>[3,7,11,15].includes(i));
+ }else{
+  pattern[0]=Array.from({length:16},(_,i)=>[0,2,6,8,10,14].includes(i));
+  pattern[1]=Array.from({length:16},(_,i)=>[4,12].includes(i));
+  pattern[2]=Array.from({length:16},(_,i)=>[3,7,11,15].includes(i));
+  pattern[3]=Array.from({length:16},(_,i)=>i%2===0);
+  pattern[4]=Array.from({length:16},(_,i)=>[0,2,6,8,10,14].includes(i));
+  pattern[5]=Array.from({length:16},(_,i)=>[1,5,9,13].includes(i));
+ }
+ createGrid();
+}
+
+function setupAudio(){
+ if(audio)return;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ audio=new AC();
+ master=audio.createGain();
+ let filter=audio.createBiquadFilter();
+ filter.type="lowpass";
+ let distortion=audio.createWaveShaper();
+ let delay=audio.createDelay(1);
+ let feedback=audio.createGain();
+ let wet=audio.createGain();
+ let bass=audio.createBiquadFilter();
+ bass.type="lowshelf";bass.frequency.value=120;
+ let compressor=audio.createDynamicsCompressor();
+ delay.delayTime.value=.22;
+ delay.connect(feedback);feedback.connect(delay);
+ delay.connect(wet);
+ master.connect(filter);
+ filter.connect(bass);
+ bass.connect(distortion);
+ distortion.connect(compressor);
+ compressor.connect(audio.destination);
+ master.connect(delay);
+ wet.connect(audio.destination);
+ effectNodes={filter,distortion,delay,feedback,wet,bass,compressor};
+ updateEffects();
+}
+
+function updateEffects(){
+ if(!audio)return;
+ let e=effectNodes;
+ let amount=Number(document.getElementById("distortion").value);
+ let curve=new Float32Array(44100);
+ let k=amount*5;
+ for(let i=0;i<curve.length;i++){
+  let x=i*2/curve.length-1;
+  curve[i]=(1+k)*x/(1+k*Math.abs(x));
+ }
+ e.distortion.curve=curve;
+ e.filter.frequency.value=300+Number(document.getElementById("filter").value)*180;
+ e.delay.delayTime.value=.08+Number(document.getElementById("delay").value)*.004;
+ e.feedback.gain.value=Number(document.getElementById("delay").value)/150;
+ e.wet.gain.value=Number(document.getElementById("delay").value)/150;
+ e.bass.gain.value=Number(document.getElementById("bass").value)*.18;
+ master.gain.value=Number(document.getElementById("volume").value)/100;
+}
+["volume","filter","delay","distortion","bass"].forEach(id=>{
+ document.getElementById(id).addEventListener("input",updateEffects);
+});
+
+function sound(type,ctx,dest,time){
+ const osc=(kind,freq,duration,vol,wave="sine")=>{
+  let o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=wave;o.frequency.setValueAtTime(freq,time);
+  g.gain.setValueAtTime(vol,time);
+  g.gain.exponentialRampToValueAtTime(.001,time+duration);
+  o.connect(g);g.connect(dest);o.start(time);o.stop(time+duration+.02);
+ };
+ const noise=(duration,vol)=>{
+  let buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate);
+  let data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  let src=ctx.createBufferSource(),g=ctx.createGain();
+  src.buffer=buffer;g.gain.setValueAtTime(vol,time);
+  g.gain.exponentialRampToValueAtTime(.001,time+duration);
+  src.connect(g);g.connect(dest);src.start(time);
+ };
+ switch(type){
+  case"kick":
+   let o=ctx.createOscillator(),g=ctx.createGain();
+   o.type="sine";o.frequency.setValueAtTime(150,time);
+   o.frequency.exponentialRampToValueAtTime(42,time+.16);
+   g.gain.setValueAtTime(.9,time);g.gain.exponentialRampToValueAtTime(.001,time+.3);
+   o.connect(g);g.connect(dest);o.start(time);o.stop(time+.32);break;
+  case"clap":noise(.12,.5);noise(.08,.3);break;
+  case"snare":noise(.18,.55);osc("triangle",180,.12,.25);break;
+  case"hat":noise(.055,.22);break;
+  case"bass":osc("sawtooth",55,.35,.45);break;
+  case"cow":osc("square",550,.25,.18);osc("square",810,.2,.1);break;
+  case"siren":
+   let s=ctx.createOscillator(),sg=ctx.createGain();
+   s.type="sawtooth";s.frequency.setValueAtTime(400,time);
+   s.frequency.linearRampToValueAtTime(1000,time+.5);
+   s.frequency.linearRampToValueAtTime(400,time+1);
+   sg.gain.setValueAtTime(.2,time);sg.gain.exponentialRampToValueAtTime(.001,time+1);
+   s.connect(sg);sg.connect(dest);s.start(time);s.stop(time+1);break;
+  case"impact":noise(.5,.6);osc("sine",70,.4,.4);break;
+  case"laser":osc("sawtooth",1200,.3,.25);break;
+  case"vocal":osc("sawtooth",350,.2,.15);break;
+  case"riser":
+   let r=ctx.createOscillator(),rg=ctx.createGain();
+   r.type="sawtooth";r.frequency.setValueAtTime(100,time);
+   r.frequency.exponentialRampToValueAtTime(1500,time+.8);
+   rg.gain.setValueAtTime(.001,time);rg.gain.linearRampToValueAtTime(.2,time+.8);
+   rg.gain.linearRampToValueAtTime(.001,time+1);
+   r.connect(rg);rg.connect(dest);r.start(time);r.stop(time+1);break;
+  case"crash":noise(.8,.3);break;
+  case"tom":osc("sine",160,.25,.4);break;
+  case"perc":osc("triangle",280,.1,.2);break;
+ }
+}
+function preview(type){
+ setupAudio();
+ if(audio.state==="suspended")audio.resume();
+ sound(type,audio,master,audio.currentTime+.03);
+}
+
+function playMusic(){
+ setupAudio();
+ if(audio.state==="suspended")audio.resume();
+ if(isPlaying)return;
+ isPlaying=true;currentStep=0;
+ nextTime=audio.currentTime+.05;
+ document.getElementById("status").innerText="● Tocando sua música...";
+ timer=setInterval(schedule,25);
+}
+function schedule(){
+ let beat=60/Number(document.getElementById("bpm").value)/4;
+ while(nextTime<audio.currentTime+.12){
+  let barIndex=Math.floor(currentStep/16);
+  let step=currentStep%16;
+  pattern.forEach((row,r)=>{
+   if(row[step])sound(tracks[r].type,audio,master,nextTime);
+  });
+  clips.forEach(c=>{
+   if(c.bar===barIndex&&step===0)sound(c.type,audio,master,nextTime);
+  });
+  nextTime+=beat;
+  currentStep++;
+  if(currentStep>=bars*16)currentStep=0;
+ }
+}
+function stopMusic(){
+ isPlaying=false;
+ clearInterval(timer);
+ if(audio){
+  audio.close();
+  audio=null;master=null;effectNodes={};
+ }
+ document.getElementById("status").innerText="● Reprodução parada.";
+}
+
+function saveProject(){
+ let data={pattern,clips,bars,bpm:document.getElementById("bpm").value,style:document.getElementById("style").value};
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+ a.download="meu-beat-lab.json";a.click();
+ URL.revokeObjectURL(a.href);
+}
+function applyProject(data){
+ pattern=data.pattern||pattern;
+ clips=data.clips||[];
+ bars=data.bars||8;
+ document.getElementById("bpm").value=data.bpm||140;
+ bpmText.innerText=data.bpm||140;
+ document.getElementById("style").value=data.style||"funk";
+ createGrid();createTimeline();
+}
+function loadProject(){
+ document.getElementById("projectFile").click();
+}
+function importProject(e){
+ let file=e.target.files[0];if(!file)return;
+ let reader=new FileReader();
+ reader.onload=()=>{
+  try{applyProject(JSON.parse(reader.result));}
+  catch(err){alert("Arquivo de projeto inválido.");}
+ };
+ reader.readAsText(file);
+ e.target.value="";
+}
+
+// Exportação WAV com renderização offline
+async function exportWav(){
+ stopMusic();
+ document.getElementById("status").innerText="● Preparando arquivo WAV...";
+ let bpm=Number(document.getElementById("bpm").value);
+ let beat=60/bpm/4;
+ let totalSteps=bars*16;
+ let duration=totalSteps*beat+2;
+ const rate=44100;
+ const offline=new OfflineAudioContext(2,Math.ceil(rate*duration),rate);
+ let masterOut=offline.createGain();
+ let filter=offline.createBiquadFilter();
+ filter.type="lowpass";
+ filter.frequency.value=300+Number(document.getElementById("filter").value)*180;
+ let bass=offline.createBiquadFilter();
+ bass.type="lowshelf";bass.frequency.value=120;
+ bass.gain.value=Number(document.getElementById("bass").value)*.18;
+ let comp=offline.createDynamicsCompressor();
+ masterOut.gain.val
